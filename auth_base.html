@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ 'Create account' if mode == 'register' else 'Sign in' }} · StudyMate</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="auth-body">
+  <main class="auth-shell">
+    <section class="auth-visual">
+      <a class="brand" href="/">
+        <span class="brand-mark"><i data-lucide="graduation-cap"></i></span>
+        <span>StudyMate</span>
+      </a>
+      <div class="auth-pitch">
+        <div class="eyebrow"><span class="pulse"></span> YOUR SPACE TO GROW</div>
+        <h1>Make every<br><span>study session</span><br>count.</h1>
+        <p>A calmer, smarter way to stay on top of classes, deadlines and your goals.</p>
+        <div class="visual-orbit">
+          <div class="orbit-center"><i data-lucide="book-open-check"></i></div>
+          <span class="orbit-bubble bubble-a"><i data-lucide="timer"></i></span>
+          <span class="orbit-bubble bubble-b"><i data-lucide="chart-no-axes-combined"></i></span>
+          <span class="orbit-bubble bubble-c"><i data-lucide="check"></i></span>
+        </div>
+      </div>
+      <div class="auth-foot">© 2026 StudyMate · Built for your next big thing</div>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-card">
+        <div class="auth-mobile-brand">
+          <span class="brand-mark"><i data-lucide="graduation-cap"></i></span>
+          StudyMate
+        </div>
+        <span class="auth-kicker">{{ 'GET STARTED' if mode == 'register' else 'WELCOME BACK' }}</span>
+        <h2>{{ 'Create your account' if mode == 'register' else 'Sign in to StudyMate' }}</h2>
+        <p class="auth-sub">
+          {{ 'Your more focused semester starts here.' if mode == 'register' else 'Pick up where your progress left off.' }}
+        </p>
+
+        {% if error %}
+        <div class="form-error"><i data-lucide="circle-alert"></i>{{ error }}</div>
+        {% endif %}
+
+        <form method="post" class="auth-form" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% if mode == 'register' %}
+          <label>Full name
+            <input name="name" autocomplete="name" placeholder="e.g. Alex Morgan" required minlength="2" maxlength="100" value="{{ request.form.get('name', '') }}">
+          </label>
+          {% endif %}
+
+          <label>Email address
+            <input name="email" type="email" autocomplete="email" placeholder="you@college.edu" required value="{{ request.form.get('email', '') }}">
+          </label>
+          <label>Password
+            <span class="password-wrap">
+              <input id="password" name="password" type="password" autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" placeholder="{{ 'At least 8 characters' if mode == 'register' else 'Your password' }}" required {% if mode == 'register' %}minlength="8"{% endif %}>
+              <button type="button" class="icon-button password-toggle" aria-label="Show password">
+                <i data-lucide="eye"></i>
+              </button>
+            </span>
+          </label>
+
+          {% if mode == 'register' %}
+          <label>Confirm password
+            <input name="confirm_password" type="password" autocomplete="new-password" placeholder="Re-enter your password" required minlength="8">
+          </label>
+          {% else %}
+          <label class="remember">
+            <input type="checkbox" name="remember">
+            <span>Keep me signed in for 30 days</span>
+          </label>
+          {% endif %}
+
+          <button class="button primary full" type="submit">
+            {{ 'Create account' if mode == 'register' else 'Sign in' }}
+            <i data-lucide="arrow-right"></i>
+          </button>
+        </form>
+
+        <p class="auth-switch">
+          {{ 'Already have an account?' if mode == 'register' else 'New to StudyMate?' }}
+          <a href="{{ url_for('login') if mode == 'register' else url_for('register') }}">
+            {{ 'Sign in' if mode == 'register' else 'Create an account' }}
+          </a>
+        </p>
+      </div>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='auth.js') }}"></script>
+</body>
+</html>

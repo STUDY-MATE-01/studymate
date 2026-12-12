@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ {'dashboard': 'Dashboard', 'tasks': 'My tasks', 'timer': 'Study timer', 'analytics': 'Analytics'}[page] }} · StudyMate</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="app-body" data-page="{{ page }}">
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="{{ url_for('dashboard') }}">
+        <span class="brand-mark"><i data-lucide="graduation-cap"></i></span>
+        <span>StudyMate</span>
+      </a>
+
+      <div class="side-label">WORKSPACE</div>
+      <nav class="nav-list" aria-label="Main navigation">
+        <a class="nav-link {{ 'active' if page == 'dashboard' else '' }}" href="{{ url_for('dashboard') }}">
+          <i data-lucide="layout-dashboard"></i> Overview
+        </a>
+        <a class="nav-link {{ 'active' if page == 'tasks' else '' }}" href="{{ url_for('tasks_page') }}">
+          <i data-lucide="list-checks"></i> My tasks
+        </a>
+        <a class="nav-link {{ 'active' if page == 'timer' else '' }}" href="{{ url_for('timer_page') }}">
+          <i data-lucide="timer"></i> Study timer
+        </a>
+        <a class="nav-link {{ 'active' if page == 'analytics' else '' }}" href="{{ url_for('analytics_page') }}">
+          <i data-lucide="chart-no-axes-combined"></i> Analytics
+        </a>
+      </nav>
+
+      <div class="sidebar-spacer"></div>
+      <div class="goal-mini">
+        <span class="goal-icon"><i data-lucide="target"></i></span>
+        <div>
+          <b>Daily focus goal</b>
+          <small>Build a little momentum</small>
+        </div>
+      </div>
+      <div class="profile">
+        <span class="avatar">{{ user.name[:1]|upper }}</span>
+        <div class="profile-copy">
+          <b>{{ user.name }}</b>
+          <small>{{ user.email }}</small>
+        </div>
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="icon-button" aria-label="Sign out" title="Sign out">
+            <i data-lucide="log-out"></i>
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="menu-button" aria-label="Open navigation">
+          <i data-lucide="menu"></i>
+        </button>
+        <div class="breadcrumb">
+          Workspace <span>/</span>
+          <b>{{ {'dashboard': 'Overview', 'tasks': 'My tasks', 'timer': 'Study timer', 'analytics': 'Analytics'}[page] }}</b>
+        </div>
+        <div class="top-actions">
+          <span class="today-label" id="today-label"></span>
+          <button id="theme-toggle" class="icon-button theme-toggle" aria-label="Toggle light and dark mode">
+            <i data-lucide="sun-moon"></i>
+          </button>
+          <span class="top-avatar">{{ user.name[:1]|upper }}</span>
+        </div>
+      </header>
+
+      <div class="page-content" id="page-content">
+        {% if page == 'dashboard' %}
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">LET’S MAKE IT COUNT</span>
+            <h1>Good to see you, {{ user.name.split(' ')[0] }} <span class="wave">✦</span></h1>
+            <p>A little progress each day adds up to big results.</p>
+          </div>
+          <a class="button primary" href="{{ url_for('timer_page') }}">
+            <i data-lucide="play"></i> Start studying
+          </a>
+        </div>
+
+        <div class="stat-grid">
+          <article class="stat-card">
+            <div class="stat-top"><span>Study time today</span><span class="stat-icon blue"><i data-lucide="clock-3"></i></span></div>
+            <strong id="stat-time">—</strong>
+            <small>Focused minutes</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Tasks completed</span><span class="stat-icon violet"><i data-lucide="list-checks"></i></span></div>
+            <strong id="stat-completed">—</strong>
+            <small>All-time progress</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Open tasks</span><span class="stat-icon amber"><i data-lucide="notebook-pen"></i></span></div>
+            <strong id="stat-pending">—</strong>
+            <small>Ready when you are</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Daily goal</span><span class="stat-icon green"><i data-lucide="target"></i></span></div>
+            <strong id="stat-goal">—</strong>
+            <div class="progress-track"><span id="goal-progress"></span></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Study streak</span><span class="stat-icon pink"><i data-lucide="flame"></i></span></div>
+            <strong id="stat-streak">—</strong>
+            <small>Days in a row</small>
+          </article>
+        </div>
+
+        <div class="content-grid">
+          <section class="card chart-card">
+            <div class="card-heading">
+              <div><h3>Study activity</h3><p>Your focus across this week</p></div>
+              <span class="chart-unit">HOURS</span>
+            </div>
+            <div class="chart-wrap"><canvas id="weekly-chart"></canvas></div>
+          </section>
+          <section class="card subject-card">
+            <div class="card-heading">
+              <div><h3>Subject breakdown</h3><p>Where your time goes</p></div>
+              <i class="muted-icon" data-lucide="chart-pie"></i>
+            </div>
+            <div class="donut-wrap">
+              <canvas id="subject-chart"></canvas>
+              <div id="donut-center" class="donut-center"><strong>0h</strong><small>focused</small></div>
+            </div>
+            <div class="legend-list" id="subject-legend"></div>
+          </section>
+          <section class="card schedule-card">
+            <div class="card-heading">
+              <div><h3>Today’s focus</h3><p>Keep your next step in sight</p></div>
+              <a class="text-link" href="{{ url_for('tasks_page') }}">All tasks <i data-lucide="arrow-up-right"></i></a>
+            </div>
+            <div id="today-list" class="compact-list"></div>
+          </section>
+          <section class="card recent-card">
+            <div class="card-heading">
+              <div><h3>Recent sessions</h3><p>Your latest focused work</p></div>
+              <a class="text-link" href="{{ url_for('analytics_page') }}">View insights <i data-lucide="arrow-up-right"></i></a>
+            </div>
+            <div id="recent-list" class="compact-list"></div>
+          </section>
+          <section class="card upcoming-card">
+            <div class="card-heading">
+              <div><h3>Upcoming deadlines</h3><p>Plan ahead, feel less rushed</p></div>
+              <i class="muted-icon" data-lucide="calendar-days"></i>
+            </div>
+            <div id="upcoming-list" class="compact-list"></div>
+          </section>
+          <section class="suggestion-card">
+            <span class="suggestion-icon"><i data-lucide="sparkles"></i></span>
+            <div>
+              <span class="eyebrow">A NOTE FOR YOU</span>
+              <p id="suggestion">Loading your personalized suggestions…</p>
+            </div>
+          </section>
+        </div>
+
+        {% elif page == 'tasks' %}
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">STAY ONE STEP AHEAD</span>
+            <h1>My tasks</h1>
+            <p>Make a plan, then make it happen.</p>
+          </div>
+          <button class="button primary" id="new-task"><i data-lucide="plus"></i> New task</button>
+        </div>
+        <section class="card task-toolbar">
+          <div class="search-box">
+            <i data-lucide="search"></i>
+            <input id="task-search" placeholder="Search tasks or subjects…" aria-label="Search tasks">
+          </div>
+          <select id="task-status" aria-label="Filter by status">
+            <option value="all">All tasks</option>
+            <option value="open">In progress</option>
+            <option value="completed">Completed</option>
+          </select>
+          <select id="task-subject" aria-label="Filter by subject">
+            <option value="">All subjects</option>
+          </select>
+        </section>
+        <section id="task-list" class="task-list"></section>
+
+        {% elif page == 'timer' %}
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">FOCUS ON WHAT MATTERS</span>
+            <h1>Study timer</h1>
+            <p>One session at a time. You’ve got this.</p>
+          </div>
+        </div>
+        <section class="timer-layout">
+          <div class="card timer-card">
+            <div class="timer-tabs">
+              <button class="timer-tab active" data-type="study" data-minutes="25">Focus <span>25 min</span></button>
+              <button class="timer-tab" data-type="short_break" data-minutes="5">Short break <span>5 min</span></button>
+              <button class="timer-tab" data-type="long_break" data-minutes="15">Long break <span>15 min</span></button>
+            </div>
+            <div class="timer-ring" id="timer-ring">
+              <svg viewBox="0 0 240 240" aria-hidden="true">
+                <circle class="ring-track" cx="120" cy="120" r="107"></circle>
+                <circle class="ring-progress" id="ring-progress" cx="120" cy="120" r="107"></circle>
+              </svg>
+              <div class="timer-display">
+                <span class="timer-caption" id="timer-caption">TIME TO FOCUS</span>
+                <strong id="timer-time">25:00</strong>
+                <span class="timer-status" id="timer-status">Ready when you are</span>
+              </div>
+            </div>
+            <label class="subject-picker">
+              What are you working on?
+              <input id="timer-subject" list="subject-options" maxlength="100" placeholder="Choose or type a subject">
+            </label>
+            <datalist id="subject-options"></datalist>
+            <div class="timer-controls">
+              <button id="timer-start" class="button primary"><i data-lucide="play"></i> Start focus</button>
+              <button id="timer-pause" class="button secondary" disabled><i data-lucide="pause"></i> Pause</button>
+              <button id="timer-reset" class="icon-button reset-button" aria-label="Reset timer" title="Reset timer">
+                <i data-lucide="rotate-ccw"></i>
+              </button>
+            </div>
+            <p class="timer-note"><i data-lucide="shield-check"></i> Your completed focus sessions save automatically.</p>
+          </div>
+          <aside class="timer-side">
+            <section class="card side-tip">
+              <span class="stat-icon violet"><i data-lucide="lightbulb"></i></span>
+              <h3>The Pomodoro rhythm</h3>
+              <p>Work with full attention, then take a real break. After a few rounds, a longer rest helps you recharge.</p>
+              <div class="rhythm"><span>25 min focus</span><b>→</b><span>5 min rest</span><b>→</b><span>repeat</span></div>
+            </section>
+            <section class="card side-tip">
+              <span class="stat-icon blue"><i data-lucide="history"></i></span>
+              <h3>Today’s focus</h3>
+              <strong class="side-metric" id="timer-today">—</strong>
+              <p>Minutes spent studying today</p>
+            </section>
+            <section class="card side-tip">
+              <span class="stat-icon green"><i data-lucide="sparkles"></i></span>
+              <h3>Make it count</h3>
+              <p>Put your phone away, close extra tabs, and choose one clear goal for this session.</p>
+            </section>
+          </aside>
+        </section>
+
+        {% elif page == 'analytics' %}
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">YOUR PROGRESS, AT A GLANCE</span>
+            <h1>Analytics</h1>
+            <p>Small patterns make powerful insights.</p>
+          </div>
+        </div>
+        <section class="analytics-summary">
+          <article class="stat-card">
+            <div class="stat-top"><span>Focus hours</span><span class="stat-icon blue"><i data-lucide="clock-3"></i></span></div>
+            <strong id="analytics-total">—</strong>
+            <small>Last 28 days</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Subjects studied</span><span class="stat-icon violet"><i data-lucide="book-open"></i></span></div>
+            <strong id="analytics-subject-count">—</strong>
+            <small>In the last 28 days</small>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Daily average</span><span class="stat-icon green"><i data-lucide="trending-up"></i></span></div>
+            <strong id="analytics-average">—</strong>
+            <small>Minutes per day</small>
+          </article>
+        </section>
+        <section class="card analytics-chart-card">
+          <div class="card-heading">
+            <div><h3>Your focus over time</h3><p>Daily study minutes · last 4 weeks</p></div>
+            <span class="chart-unit">MINUTES</span>
+          </div>
+          <div class="large-chart-wrap"><canvas id="analytics-chart"></canvas></div>
+        </section>
+        <section class="card analytics-breakdown">
+          <div class="card-heading">
+            <div><h3>Study by subject</h3><p>Focused minutes for each subject</p></div>
+          </div>
+          <div id="analytics-subjects" class="subject-bars"></div>
+        </section>
+        {% endif %}
+      </div>
+    </main>
+  </div>
+
+  <div class="overlay" id="overlay"></div>
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+  <dialog id="task-dialog" class="task-dialog">
+    <form id="task-form">
+      <div class="dialog-head">
+        <div><span class="eyebrow">MAKE A PLAN</span><h2 id="dialog-title">Create a task</h2></div>
+        <button type="button" class="icon-button" id="dialog-close" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <input type="hidden" id="task-id">
+      <label>Task title
+        <input id="task-title" required maxlength="180" placeholder="e.g. Review chapter 4 notes">
+      </label>
+      <div class="form-row">
+        <label>Subject
+          <input id="task-subject-input" required maxlength="100" placeholder="e.g. Biology" list="subject-options">
+        </label>
+        <label>Priority
+          <select id="task-priority">
+            <option>Low</option>
+            <option selected>Medium</option>
+            <option>High</option>
+          </select>
+        </label>
+      </div>
+      <label>Deadline<input id="task-due" type="date"></label>
+      <label>Notes <span class="optional">Optional</span>
+        <textarea id="task-notes" rows="3" maxlength="2000" placeholder="Add a few details…"></textarea>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="button secondary" id="dialog-cancel">Cancel</button>
+        <button type="submit" class="button primary"><i data-lucide="check"></i> Save task</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    window.STUDYMATE = {
+      page: {{ page|tojson }},
+      user: {{ user.name|tojson }},
+      csrfToken: {{ csrf_token()|tojson }}
+    };
+  </script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
