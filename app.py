@@ -1,6 +1,7 @@
 """StudyMate: a small, self-contained study planning application."""
 from datetime import date, datetime, timedelta
 import os
+import json
 import re
 import secrets
 import hmac
@@ -10,6 +11,9 @@ from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
+from urllib.error import URLError
+
+from study_assistant import local_reply, search_wikipedia, study_tip
 
 db = SQLAlchemy()
 
@@ -197,6 +201,59 @@ def create_app(test_config=None):
     @auth_required
     def analytics_page():
         return render_template("app.html", page="analytics", user=current_user())
+
+    @app.get("/assistant")
+    @auth_required
+    def assistant_page():
+        return render_template("app.html", page="assistant", user=current_user())
+
+    @app.post("/api/assistant/chat")
+    @auth_required
+    def assistant_chat():
+        data = request.get_json(silent=True) or {}
+        question = str(data.get("question", "")).strip()[:1500]
+        history = data.get("history", [])
+        if not question or not isinstance(history, list):
+            return jsonify(error="Enter a study question first."), 400
+
+        user = current_user()
+        tasks = Task.query.filter_by(user_id=user.id, completed=False).all()
+        priority_order = {"High": 0, "Medium": 1, "Low": 2}
+        tasks.sort(key=lambda task: (
+            task.due_date or date.max, priority_order.get(task.priority, 1)
+        ))
+        open_tasks = [task_json(task) for task in tasks[:5]]
+        minutes_today = db.session.query(
+            func.coalesce(func.sum(StudySession.duration_minutes), 0)
+        ).filter(
+            StudySession.user_id == user.id,
+            StudySession.session_type == "study",
+            func.date(StudySession.completed_at) == date.today().isoformat(),
+        ).scalar()
+        context = json.dumps({
+            "open_tasks": open_tasks,
+            "study_minutes_today": minutes_today,
+            "daily_goal_minutes": user.daily_goal,
+        })
+        reply = local_reply(question, history, context)
+        if reply:
+            return jsonify(reply=reply, mode="local_ai")
+        return jsonify(
+            reply=study_tip(question, open_tasks, minutes_today, user.daily_goal),
+            mode="study_tips",
+        )
+
+    @app.post("/api/assistant/search")
+    @auth_required
+    def assistant_search():
+        data = request.get_json(silent=True) or {}
+        query = str(data.get("query", "")).strip()[:200]
+        if not query:
+            return jsonify(error="Enter a search term first."), 400
+        try:
+            return jsonify(results=search_wikipedia(query))
+        except (URLError, TimeoutError, OSError, ValueError, KeyError):
+            return jsonify(error="Wikipedia search is unavailable. Try the web search link."), 503
 
     @app.get("/api/dashboard")
     @auth_required

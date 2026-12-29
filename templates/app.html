@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ {'dashboard': 'Dashboard', 'tasks': 'My tasks', 'timer': 'Study timer', 'analytics': 'Analytics'}[page] }} · StudyMate</title>
+  <title>{{ {'dashboard': 'Dashboard', 'tasks': 'My tasks', 'timer': 'Study timer', 'analytics': 'Analytics', 'assistant': 'Study assistant'}[page] }} · StudyMate</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='base.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  {% if page == 'assistant' %}<link rel="stylesheet" href="{{ url_for('static', filename='assistant.css') }}">{% endif %}
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
@@ -31,6 +32,9 @@
         </a>
         <a class="nav-link {{ 'active' if page == 'analytics' else '' }}" href="{{ url_for('analytics_page') }}">
           <i data-lucide="chart-no-axes-combined"></i> Analytics
+        </a>
+        <a class="nav-link {{ 'active' if page == 'assistant' else '' }}" href="{{ url_for('assistant_page') }}">
+          <i data-lucide="message-circle"></i> Study assistant
         </a>
       </nav>
 
@@ -64,7 +68,7 @@
         </button>
         <div class="breadcrumb">
           Workspace <span>/</span>
-          <b>{{ {'dashboard': 'Overview', 'tasks': 'My tasks', 'timer': 'Study timer', 'analytics': 'Analytics'}[page] }}</b>
+          <b>{{ {'dashboard': 'Overview', 'tasks': 'My tasks', 'timer': 'Study timer', 'analytics': 'Analytics', 'assistant': 'Study assistant'}[page] }}</b>
         </div>
         <div class="top-actions">
           <span class="today-label" id="today-label"></span>
@@ -251,6 +255,46 @@
           </aside>
         </section>
 
+        {% elif page == 'assistant' %}
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">STUDY SUPPORT</span>
+            <h1>Study assistant</h1>
+            <p>Ask for study advice or find articles without leaving StudyMate.</p>
+          </div>
+        </div>
+        <section class="card assistant-panel">
+          <div class="assistant-tabs" role="tablist" aria-label="Assistant tools">
+            <button type="button" class="assistant-tab active" id="chat-tab" role="tab" aria-selected="true" aria-controls="chat-panel">Ask assistant</button>
+            <button type="button" class="assistant-tab" id="search-tab" role="tab" aria-selected="false" aria-controls="search-panel">Search web</button>
+          </div>
+          <div id="chat-panel" role="tabpanel" aria-labelledby="chat-tab">
+            <p class="assistant-status" id="assistant-status">Local AI is used when Ollama is available. Basic study tips work without it.</p>
+            <div class="assistant-messages" id="assistant-messages" aria-live="polite">
+              <div class="assistant-message bot">Hi! Ask me to plan your study time, prepare for an exam, or help you focus.</div>
+            </div>
+            <div class="assistant-quick" aria-label="Suggested questions">
+              <button type="button" data-question="Plan my tasks for today">Plan my day</button>
+              <button type="button" data-question="How should I revise for an exam?">Exam revision</button>
+              <button type="button" data-question="How can I stay focused?">Focus tips</button>
+            </div>
+            <form id="assistant-form" class="assistant-form">
+              <label class="visually-hidden" for="assistant-question">Your study question</label>
+              <input id="assistant-question" placeholder="Ask a study question…" maxlength="1500" required>
+              <button class="button primary" type="submit">Send</button>
+            </form>
+          </div>
+          <div id="search-panel" role="tabpanel" aria-labelledby="search-tab" hidden>
+            <p class="assistant-status">Search English Wikipedia for study topics. Use the web link for broader results.</p>
+            <form id="assistant-search-form" class="assistant-form">
+              <label class="visually-hidden" for="assistant-query">Search topic</label>
+              <input id="assistant-query" placeholder="Search a topic…" maxlength="200" required>
+              <button class="button primary" type="submit">Search</button>
+            </form>
+            <a id="full-web-search" class="text-link" target="_blank" rel="noopener noreferrer" hidden>Search the wider web ↗</a>
+            <div id="assistant-results" class="assistant-results" aria-live="polite"></div>
+          </div>
+        </section>
         {% elif page == 'analytics' %}
         <div class="page-heading">
           <div>
@@ -338,5 +382,6 @@
     };
   </script>
   <script src="{{ url_for('static', filename='app.js') }}"></script>
+  {% if page == 'assistant' %}<script src="{{ url_for('static', filename='assistant.js') }}"></script>{% endif %}
 </body>
 </html>
